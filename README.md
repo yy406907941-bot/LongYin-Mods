@@ -8,7 +8,7 @@
 
 | Mod | 功能 | 配置段 |
 |---|---|---|
-| **LongYin.InstantStudy** | 修习/读书 0 天、抄录 1 天、读书小游戏跳过、战斗经验倍率（默认 500x，仅主角+队友）、突破 0 天、突破效率、天赋上限 1000、创建界面 `/5 → /1000` | `[InstantStudy]` |
+| **LongYin.InstantStudy** | 修习/读书 0 天、抄录 1 天、读书小游戏直接结算、战斗经验倍率（默认 500x，仅主角+队友）、突破 0 天、突破效率、天赋上限 1000、创建界面 `/5 → /1000` | `[InstantStudy]` |
 | **LongYin.TalentPoints** | 天赋点固定 10000（游戏内 + 创建角色界面） | `[TalentPoints]` |
 | **LongYin.FontFix** | 把使用 `Arial` 的 UGUI Text 自动替换成游戏内嵌思源黑体（修复 Wine 下 Arial 无中文字形导致的整块空白） | `[FontFix]` |
 | **LongYin.TextProbe** | 诊断工具：按 F9 导出当前界面所有 Text/TMP 组件（路径、字体、颜色、矩形），按 F10 强制刷新角色战斗数据 | `[TextProbe]` |
@@ -34,6 +34,25 @@ ForceTalentCap       = true   # 天赋数量上限
 TalentCapValue       = 1000    # 天赋槽位上限
 VerboseLog           = true
 ```
+
+### 读书小游戏直接结算（1.3.5）
+
+开始阅读秘笈后 0.4 秒，Mod 直接把本次阅读的累计经验拉满并结算关闭面板：
+
+```
+ReadBookController.ChangeTotalExp(100000f)
+ReadBookController.FinishRead()
+ReadBookController.SureFinishRead()
+```
+
+日志：
+
+```
+[读书] 已直接结算（跳过小游戏）
+[读书] 已确认结算
+```
+
+> 早期版本尝试调用游戏自带的 `AutoReadBook()`，但该接口在创建/阅读状态未完全初始化时持续抛异常，已改为直接结算方案。
 
 ### 创建界面天赋上限 1000（1.3.4）
 

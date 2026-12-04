@@ -8,7 +8,7 @@ using UnityEngine;
 using UnityEngine.UI;
 using Il2CppTMPro;
 
-[assembly: MelonInfo(typeof(LongYinInstantStudy.Main), "LongYin.InstantStudy", "1.3.4", "coldcoffee")]
+[assembly: MelonInfo(typeof(LongYinInstantStudy.Main), "LongYin.InstantStudy", "1.3.5", "coldcoffee")]
 [assembly: MelonGame(null, null)]
 
 namespace LongYinInstantStudy
@@ -108,7 +108,7 @@ namespace LongYinInstantStudy
                 "详细日志，首次使用建议开着。");
 
             HarmonyInstance.PatchAll(Assembly.GetExecutingAssembly());
-            LoggerInstance.Msg($"InstantStudy 1.3.4 已载入: StudyDays={ZeroStudyDays.Value}, ReadDays={ZeroReadDays.Value}, " +
+            LoggerInstance.Msg($"InstantStudy 1.3.5 已载入: StudyDays={ZeroStudyDays.Value}, ReadDays={ZeroReadDays.Value}, " +
                                $"BookWriterDays={BookWriterDays.Value}, SkipReadMinigame={SkipReadMinigame.Value}, " +
                                $"BattleExp={ForceBattleExp.Value}/{BattleExpValue.Value}x");
         }
@@ -274,36 +274,44 @@ namespace LongYinInstantStudy
         }
     }
 
-    // ---------- 读书小游戏 ----------
+    // ---------- 读书小游戏（直接结算） ----------
     [HarmonyPatch(typeof(Il2Cpp.ReadBookController), "RealStartReadBook")]
     internal static class Patch_ReadBookMinigame
     {
         private static void Postfix(Il2Cpp.ReadBookController __instance)
         {
             if (!Main.SkipReadMinigame.Value) return;
-            try { MelonCoroutines.Start(AutoReadRoutine(__instance)); }
-            catch (Exception e) { Main.Log("[读书小游戏] 启动自动读失败: " + e.Message); }
+            try { MelonCoroutines.Start(SkipRoutine(__instance)); }
+            catch (Exception e) { Main.Log("[读书] 启动结算协程失败: " + e.Message); }
         }
 
-        private static IEnumerator AutoReadRoutine(Il2Cpp.ReadBookController c)
+        private static IEnumerator SkipRoutine(Il2Cpp.ReadBookController c)
         {
-            // 面板刚打开时 targetPracticeExpData 等字段还没初始化，晚几帧再调 AutoReadBook
-            for (int i = 0; i < 10; i++)
+            yield return new WaitForSeconds(0.4f);
+            for (int i = 0; i < 6; i++)
             {
-                yield return new WaitForSeconds(0.25f);
-                if (c == null) yield break;
+                bool ok = false;
                 try
                 {
-                    c.AutoReadBook();
-                    Main.Log($"[读书小游戏] AutoReadBook 第 {i + 1} 次调用成功（自动读完）");
-                    yield break;
+                    c.ChangeTotalExp(100000f);
+                    c.FinishRead();
+                    ok = true;
                 }
                 catch (Exception e)
                 {
-                    Main.Log($"[读书小游戏] AutoReadBook 第 {i + 1} 次失败: {e.GetType().Name}");
+                    Main.Log($"[读书] 结算尝试 {i + 1} 失败: {e.GetType().Name}");
                 }
+                if (ok)
+                {
+                    Main.Log("[读书] 已直接结算（跳过小游戏）");
+                    yield return new WaitForSeconds(0.5f);
+                    try { c.SureFinishRead(); Main.Log("[读书] 已确认结算"); }
+                    catch (Exception e2) { Main.Log("[读书] SureFinishRead 失败: " + e2.GetType().Name); }
+                    yield break;
+                }
+                yield return new WaitForSeconds(0.4f);
             }
-            Main.Log("[读书小游戏] AutoReadBook 连续失败，回退手动小游戏");
+            Main.Log("[读书] 直接结算连续失败，回退手动小游戏");
         }
     }
 
