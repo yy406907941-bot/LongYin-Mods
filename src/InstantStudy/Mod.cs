@@ -8,7 +8,7 @@ using UnityEngine;
 using UnityEngine.UI;
 using Il2CppTMPro;
 
-[assembly: MelonInfo(typeof(LongYinInstantStudy.Main), "LongYin.InstantStudy", "1.3.0", "coldcoffee")]
+[assembly: MelonInfo(typeof(LongYinInstantStudy.Main), "LongYin.InstantStudy", "1.3.3", "coldcoffee")]
 [assembly: MelonGame(null, null)]
 
 namespace LongYinInstantStudy
@@ -102,7 +102,7 @@ namespace LongYinInstantStudy
                 "详细日志，首次使用建议开着。");
 
             HarmonyInstance.PatchAll(Assembly.GetExecutingAssembly());
-            LoggerInstance.Msg($"InstantStudy 1.3.0 已载入: StudyDays={ZeroStudyDays.Value}, ReadDays={ZeroReadDays.Value}, " +
+            LoggerInstance.Msg($"InstantStudy 1.3.3 已载入: StudyDays={ZeroStudyDays.Value}, ReadDays={ZeroReadDays.Value}, " +
                                $"BookWriterDays={BookWriterDays.Value}, SkipReadMinigame={SkipReadMinigame.Value}, " +
                                $"BattleExp={ForceBattleExp.Value}/{BattleExpValue.Value}x");
         }
@@ -366,19 +366,6 @@ namespace LongYinInstantStudy
     }
 
     // ---------- 创建界面的额外天赋槽位 ----------
-    [HarmonyPatch(typeof(Il2Cpp.HeroData), "GetExtraMaxTagNum")]
-    internal static class Patch_GetExtraMaxTagNum
-    {
-        private static void Postfix(Il2Cpp.HeroData __instance, ref int __result)
-        {
-            if (!Main.ForceTalentCap.Value || __instance == null) return;
-            if (Main.VerboseLog.Value)
-                Main.Log($"[天賦上限-extra] HeroData heroID={__instance.heroID} result={__result}");
-            if (__instance.heroID == 0)
-                __result = Math.Max(__result, Main.TalentCapValue.Value);
-        }
-    }
-
     [HarmonyPatch(typeof(Il2Cpp.CustomDifficultyData), "GetExtraMaxTagNum")]
     internal static class Patch_DiffExtraMaxTagNum
     {
@@ -395,18 +382,53 @@ namespace LongYinInstantStudy
     [HarmonyPatch(typeof(Il2Cpp.StartMenuController), "StartChooseTagClicked")]
     internal static class Patch_StartChooseTagClicked
     {
-        private static void Postfix(int tagID)
+        private static void Prefix(int tagID, out int __state)
         {
-            if (!Main.VerboseLog.Value) return;
+            __state = CountTags();
+        }
+
+        private static void Postfix(Il2Cpp.StartMenuController __instance, int tagID, int __state)
+        {
+            int after = CountTags();
+            if (after > __state)
+            {
+                if (Main.VerboseLog.Value) Main.Log($"[创建天赋] tagID={tagID} 正常加入（已选 {__state}->{after}）");
+                return;
+            }
+            if (!Main.ForceTalentCap.Value) return;
+            // 被 5 个上限拒绝：直接塞进 heroTagData
+            try
+            {
+                var h = GetHero();
+                if (h == null || h.heroTagData == null) return;
+                for (int i = 0; i < h.heroTagData.Count; i++)
+                    if (h.heroTagData[i].tagID == tagID) return;
+                var tag = new Il2Cpp.HeroTagData(tagID, -1f, null);
+                h.heroTagData.Add(tag);
+                Main.Log($"[创建天赋] tagID={tagID} 被上限拒绝，强制加入（已选 {CountTags()}）");
+                try { __instance.RefreshTagMenu(); } catch { }
+            }
+            catch (Exception e) { Main.Log("[创建天赋] 强制加入失败: " + e); }
+        }
+
+        private static Il2Cpp.HeroData GetHero()
+        {
             try
             {
                 var sg = Il2Cpp.StartGameSettingController.Instance;
-                var h = sg != null ? sg.Player : null;
-                int n = (h != null && h.heroTagData != null) ? h.heroTagData.Count : -1;
-                float pts = h != null ? h.heroTagPoint : -1f;
-                Main.Log($"[创建天赋] 点击 tagID={tagID}；已选={n} 点数={pts}");
+                return sg != null ? sg.Player : null;
             }
-            catch (Exception e) { Main.Log("[创建天赋] 计数失败: " + e.Message); }
+            catch { return null; }
+        }
+
+        private static int CountTags()
+        {
+            try
+            {
+                var h = GetHero();
+                return (h != null && h.heroTagData != null) ? h.heroTagData.Count : -1;
+            }
+            catch { return -1; }
         }
     }
 
@@ -428,11 +450,57 @@ namespace LongYinInstantStudy
                 }
                 catch { }
                 var root = __instance.tagRoot;
-                if (root == null) return;
-                int n = Rewrite(root.transform, cap, 0);
-                if (n > 0) Main.Log($"[创建天赋] 上限文本改写 {n} 处：已选={count} 上限={cap}");
+                int n = 0;
+                if (root != null) n = Rewrite(root.transform, cap, 0);
+                int en = ReEnable(__instance);
+                if (n > 0 || en > 0) Main.Log($"[创建天赋] 改写={n} 重新启用={en}：已选={count} 上限={cap}");
             }
             catch (Exception e) { Main.Log("[创建天赋] 改写失败: " + e.Message); }
+        }
+
+        private static int ReEnable(Il2Cpp.StartMenuController menu)
+        {
+            int found = 0, disabled = 0, enabledNow = 0;
+            try
+            {
+                var list = menu.allTagGrid;
+                if (list != null)
+                {
+                    for (int i = 0; i < list.Count; i++)
+                    {
+                        var go = list[i];
+                        if (go == null) continue;
+                        Scan(go.transform, 0, ref found, ref disabled, ref enabledNow);
+                    }
+                }
+            }
+            catch { }
+            if (found > 0)
+                Main.Log($"[创建天赋] 按钮 found={found} 禁用={disabled} 已启用={enabledNow}");
+            return enabledNow;
+        }
+
+        private static void Scan(Transform t, int depth, ref int found, ref int disabled, ref int enabledNow)
+        {
+            if (t == null || depth > 4) return;
+            try
+            {
+                var b = t.GetComponent<Button>();
+                if (b != null) { found++; if (!b.interactable) { b.interactable = true; disabled++; enabledNow++; } }
+            }
+            catch { }
+            try
+            {
+                var tg = t.GetComponent<Toggle>();
+                if (tg != null) { found++; if (!tg.interactable) { tg.interactable = true; disabled++; enabledNow++; } }
+            }
+            catch { }
+            int c = 0;
+            try { c = t.childCount; } catch { }
+            for (int i = 0; i < c; i++)
+            {
+                try { Scan(t.GetChild(i), depth + 1, ref found, ref disabled, ref enabledNow); } catch { }
+            }
         }
 
         private static int Rewrite(Transform t, int cap, int depth)

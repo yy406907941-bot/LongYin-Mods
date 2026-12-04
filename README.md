@@ -35,6 +35,24 @@ TalentCapValue       = 300    # 天赋槽位上限
 VerboseLog           = true
 ```
 
+### 创建界面天赋上限 300（1.3.3）
+
+创建界面右上角的 `初始上限 x/5` 中，`/5` 是**写死的字符串**，且到 5 个后游戏会把其余天赋按钮禁用、点击被静默拦截。Mod 做了三层绕过：
+
+1. `RefreshTagMenu` 后把 `tagRoot` 下的 `初始上限 …/5` 文本改写为 `/300`
+2. 递归重启用 `allTagGrid` 下所有被禁用的 `Button` / `Toggle`（`interactable = true`）
+3. 点击被上限拒绝时（`heroTagData.Count` 未增加），直接 `new HeroTagData(tagID)` 塞进 `HeroData.heroTagData` 并刷新界面
+
+日志示例：
+
+```
+[创建天赋] 按钮 found=341 禁用=237 已启用=237
+[创建天赋] tagID=36 被上限拒绝，强制加入（已选 11）
+[创建天赋] 改写=1 重新启用=341：已选=13 上限=300
+```
+
+> 实际可选数量还受游戏标签库总数限制，300 只是槽位上限。
+
 ### TalentPoints 配置
 
 ```ini
