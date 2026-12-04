@@ -8,7 +8,7 @@
 
 | Mod | 功能 | 配置段 |
 |---|---|---|
-| **LongYin.InstantStudy** | 修习/读书 0 天、抄录 1 天、读书小游戏跳过、战斗经验倍率（默认 500x，仅主角+队友）、突破 0 天、突破效率、天赋上限 300、创建界面 `/5 → /300` | `[InstantStudy]` |
+| **LongYin.InstantStudy** | 修习/读书 0 天、抄录 1 天、读书小游戏跳过、战斗经验倍率（默认 500x，仅主角+队友）、突破 0 天、突破效率、天赋上限 1000、创建界面 `/5 → /1000` | `[InstantStudy]` |
 | **LongYin.TalentPoints** | 天赋点固定 10000（游戏内 + 创建角色界面） | `[TalentPoints]` |
 | **LongYin.FontFix** | 把使用 `Arial` 的 UGUI Text 自动替换成游戏内嵌思源黑体（修复 Wine 下 Arial 无中文字形导致的整块空白） | `[FontFix]` |
 | **LongYin.TextProbe** | 诊断工具：按 F9 导出当前界面所有 Text/TMP 组件（路径、字体、颜色、矩形），按 F10 强制刷新角色战斗数据 | `[TextProbe]` |
@@ -31,15 +31,15 @@ BattleExpValue       = 500    # 战斗经验倍率（仅主角+队友）
 ForceBreakRate       = true   # 强制突破效率
 BreakRateValue       = 100    # 100 = 界面显示 x10000%
 ForceTalentCap       = true   # 天赋数量上限
-TalentCapValue       = 300    # 天赋槽位上限
+TalentCapValue       = 1000    # 天赋槽位上限
 VerboseLog           = true
 ```
 
-### 创建界面天赋上限 300（1.3.3）
+### 创建界面天赋上限 1000（1.3.4）
 
 创建界面右上角的 `初始上限 x/5` 中，`/5` 是**写死的字符串**，且到 5 个后游戏会把其余天赋按钮禁用、点击被静默拦截。Mod 做了三层绕过：
 
-1. `RefreshTagMenu` 后把 `tagRoot` 下的 `初始上限 …/5` 文本改写为 `/300`
+1. `RefreshTagMenu` 后把 `tagRoot` 下的 `初始上限 …/5` 文本改写为 `/1000`
 2. 递归重启用 `allTagGrid` 下所有被禁用的 `Button` / `Toggle`（`interactable = true`）
 3. 点击被上限拒绝时（`heroTagData.Count` 未增加），直接 `new HeroTagData(tagID)` 塞进 `HeroData.heroTagData` 并刷新界面
 
@@ -48,10 +48,10 @@ VerboseLog           = true
 ```
 [创建天赋] 按钮 found=341 禁用=237 已启用=237
 [创建天赋] tagID=36 被上限拒绝，强制加入（已选 11）
-[创建天赋] 改写=1 重新启用=341：已选=13 上限=300
+[创建天赋] 改写=1 重新启用=341：已选=13 上限=1000
 ```
 
-> 实际可选数量还受游戏标签库总数限制，300 只是槽位上限。
+> 实际可选数量还受游戏标签库总数限制，1000 只是槽位上限。
 
 ### TalentPoints 配置
 

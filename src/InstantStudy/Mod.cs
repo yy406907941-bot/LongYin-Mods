@@ -8,7 +8,7 @@ using UnityEngine;
 using UnityEngine.UI;
 using Il2CppTMPro;
 
-[assembly: MelonInfo(typeof(LongYinInstantStudy.Main), "LongYin.InstantStudy", "1.3.3", "coldcoffee")]
+[assembly: MelonInfo(typeof(LongYinInstantStudy.Main), "LongYin.InstantStudy", "1.3.4", "coldcoffee")]
 [assembly: MelonGame(null, null)]
 
 namespace LongYinInstantStudy
@@ -95,14 +95,20 @@ namespace LongYinInstantStudy
 
             ForceTalentCap = Category.CreateEntry("ForceTalentCap", true, null,
                 "强制玩家天赋数量上限（GetMaxTagNum），开局创建和游戏内都生效。");
-            TalentCapValue = Category.CreateEntry("TalentCapValue", 300, null,
+            TalentCapValue = Category.CreateEntry("TalentCapValue", 1000, null,
                 "天赋数量上限（槽位数）。");
+
+            if (TalentCapValue.Value < 1000)
+            {
+                LoggerInstance.Msg($"[天赋上限] 旧配置 {TalentCapValue.Value} 已自动升级为 1000");
+                TalentCapValue.Value = 1000;
+            }
 
             VerboseLog = Category.CreateEntry("VerboseLog", true, null,
                 "详细日志，首次使用建议开着。");
 
             HarmonyInstance.PatchAll(Assembly.GetExecutingAssembly());
-            LoggerInstance.Msg($"InstantStudy 1.3.3 已载入: StudyDays={ZeroStudyDays.Value}, ReadDays={ZeroReadDays.Value}, " +
+            LoggerInstance.Msg($"InstantStudy 1.3.4 已载入: StudyDays={ZeroStudyDays.Value}, ReadDays={ZeroReadDays.Value}, " +
                                $"BookWriterDays={BookWriterDays.Value}, SkipReadMinigame={SkipReadMinigame.Value}, " +
                                $"BattleExp={ForceBattleExp.Value}/{BattleExpValue.Value}x");
         }
